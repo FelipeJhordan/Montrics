@@ -212,7 +212,15 @@ monitors:
     gpu_id: "nvml:0"
 ```
 
-`nvml:0` é a primeira GPU NVIDIA. O pacote `nvidia-ml-py` fala com o driver; sem o driver, esse monitor degrada para zero e o restante do daemon segue. No Linux uma GTX também aceita o PCI `0000:01:00.0` (vendor `0x10de`) ou `nvml:0`. Placa AMD no Linux continua no sysfs, com o PCI de sempre. Temperatura de CPU no Windows fica `0` quando o sistema não expõe sensor. FPS continua dependendo de um emissor UDP na porta `9881`; no Windows esse emissor ainda não existe.
+`nvml:0` é a primeira GPU NVIDIA. O pacote `nvidia-ml-py` fala com o driver; sem o driver, esse monitor degrada para zero e o restante do daemon segue. No Linux uma GTX também aceita o PCI `0000:01:00.0` (vendor `0x10de`) ou `nvml:0`. Placa AMD no Linux continua no sysfs, com o PCI de sempre. No Windows, `vram_shared` sai do contador `GPU Adapter Memory\Shared Usage` do adaptador que casa com a VRAM dedicada da NVML. Temperatura de CPU usa a zona térmica do Windows quando ela existe; se a placa-mãe não expõe ACPI nem o contador PDH, `temp` fica `0` (não instalamos driver de kernel).
+
+FPS no Windows não usa a `daemon-frame-capture`. Um segundo processo lê o CSV do [PresentMon 2](https://github.com/GameTechDev/PresentMon/releases) e manda um datagrama `{"pid","seq","t_ns"}` para `127.0.0.1:9881`. O daemon calcula FPS como no Linux. `dwm.exe` e o shell ficam de fora, para o desktop não parecer um jogo. Com um jogo aberto:
+
+```powershell
+python -m montrics_daemon.frame_bridge --presentmon C:\Tools\PresentMon-2.x\PresentMon.exe
+```
+
+`MONTRICS_PRESENTMON` aponta o executável. `MONTRICS_FRAME_PROCESS=game.exe` limita a um processo. Sem o PresentMon, ou sem um jogo apresentando quadros, o FPS fica `0`.
 
 O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda essa suíte do daemon no Ubuntu e no Windows a cada push e pull request. No Ubuntu ele também compila a `daemon-frame-capture` (64 e 32 bits) e o firmware ESP32. Não grava a placa e não lê a GPU física.
 
