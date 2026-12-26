@@ -6,9 +6,9 @@ O daemon sobe fora do Linux, mas CPU, RAM, rede e GPU caem no provedor nulo. A �
 
 - O diretório de config passa a depender do host: `%APPDATA%\Montrics\config.yml` no Windows, `~/.config/Montrics/config.yml` (ou `XDG_CONFIG_HOME`) no Linux. `MONTRICS_CONFIG` vale nos dois.
 - RAM e rede usam o mesmo provedor `psutil` no Linux e no Windows.
-- CPU no Windows lê uso e clock pelo `psutil`. Só `socket_id: 0` publica amostra; temperatura fica `0` quando não há sensor.
+- CPU no Windows lê uso e clock pelo `psutil`. Só `socket_id: 0` publica amostra. Temperatura usa `sensors_temperatures` e, se vier vazio, a zona ACPI ou o contador PDH. Sem sensor, `temp` fica `0` com um `WARNING`.
 - GPU NVIDIA entra por NVML (`nvidia-ml-py`). No Windows o id é `nvml:<índice>` (GTX típica: `nvml:0`). No Linux, `nvml:<índice>` ou o PCI com vendor `0x10de`. AMD no Linux permanece no sysfs.
-- `vram_shared` da NVIDIA permanece `0`. Não há contador equivalente ao GTT.
+- No Windows, `vram_shared` é o Shared Usage WDDM do adaptador cujo dedicado está a até 512 MB do `used` da NVML. No Linux a NVIDIA continua com `vram_shared` `0`.
 
 ## Capabilities
 
@@ -29,7 +29,6 @@ Nenhuma. O contrato de payload e os tipos de monitor não mudam.
 
 ## Out of scope
 
-- Emissor de quadros no Windows (PresentMon ou hook DXGI). O `FrameUdpProvider` não muda.
-- Temperatura de CPU no Windows além do que o `psutil` já devolve.
-- LibreHardwareMonitor, GPU Intel e `vram_shared` NVIDIA.
+- Emissor de quadros no Windows. Fica na change `windows-frame-emitter`. O `FrameUdpProvider` não muda.
+- LibreHardwareMonitor, driver de kernel e GPU Intel. Sem zona ACPI nem contador PDH, a temperatura de CPU permanece `0`.
 - Serviço do Windows, instalador e alteração dos pacotes Linux.

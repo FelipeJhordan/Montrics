@@ -89,6 +89,10 @@ def _patch_nvml(monkeypatch, fake):
         lambda: fake,
         raising=False,
     )
+    monkeypatch.setattr(
+        "montrics_daemon.hardware_monitor.gpu.nvml.query_adapter_memory",
+        lambda: [],
+    )
 
 
 def test_windows_config_path_uses_appdata():
@@ -216,10 +220,107 @@ def test_windows_cpu_provider_reads_use_and_clock_and_zero_temp(monkeypatch):
             lambda: {},
             raising=False,
         )
+        patch.setattr(
+            "montrics_daemon.hardware_monitor.cpu.windows.read_windows_cpu_celsius",
+            lambda: 0,
+            raising=False,
+        )
         provider = build_cpu_provider(socket_id=0, monitor_id="cpu")
         sample = provider.read()
 
     assert sample == CpuTelemetry(use=50, clock=4100, temp=0)
+
+
+def test_windows_cpu_uses_thermal_zone_when_psutil_has_no_sensor(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            "montrics_daemon.hardware_monitor.cpu.windows.psutil.cpu_times",
+            lambda percpu=True: [_cputime(1, 0, 1), _cputime(1, 0, 1)],
+            raising=False,
+        )
+        patch.setattr(
+            "montrics_daemon.hardware_monitor.cpu.windows.psutil.cpu_freq",
+            lambda percpu=False: SimpleNamespace(current=2900.0),
+            raising=False,
+        )
+        patch.setattr(
+            "montrics_daemon.hardware_monitor.cpu.windows.psutil.sensors_temperatures",
+            lambda: {},
+            raising=False,
+        )
+        patch.setattr(
+            "montrics_daemon.hardware_monitor.cpu.windows.read_windows_cpu_celsius",
+            lambda: 46,
+        )
+        provider = build_cpu_provider(socket_id=0, monitor_id="cpu")
+        sample = provider.read()
+
+    assert sample.temp == 46
+
+
+def test_missing_windows_cpu_sensor_warns_once(caplog, monkeypatch):
+    import montrics_daemon.hardware_monitor.cpu.windows_thermal as thermal
+
+    thermal._cache_until = 0
+    thermal._warned = False
+    thermal._acpi_checked = True
+    thermal._acpi_rows = []
+    monkeypatch.setattr(thermal, "query_thermal_kelvin", lambda: [])
+    monkeypatch.setattr(thermal, "query_acpi_tenths", lambda: [])
+
+    with caplog.at_level(logging.WARNING, logger=thermal.logger.name):
+        assert thermal.read_windows_cpu_celsius() == 0
+        assert thermal.read_windows_cpu_celsius() == 0
+
+    assert caplog.text.count("sensor de CPU") == 1
+
+
+def test_acpi_tenths_of_kelvin_convert_to_celsius():
+    from montrics_daemon.hardware_monitor.cpu.windows_thermal import (
+        celsius_from_acpi_tenths,
+        celsius_from_kelvin,
+        choose_cpu_celsius,
+    )
+
+    assert celsius_from_acpi_tenths(3200) == 47
+    assert celsius_from_kelvin(320.0) == 47
+    assert celsius_from_acpi_tenths(0) is None
+    assert choose_cpu_celsius([("TZ01", 40), ("CPU Package", 61)]) == 61
+
+
+def test_pdh_instance_ignores_the_computer_prefix():
+    from montrics_daemon.hardware_monitor.win_pdh import counter_instance
+
+    path = r"\\FELIPE\GPU Adapter Memory(luid_0x1_phys_0)\Shared Usage"
+    assert counter_instance(path) == "luid_0x1_phys_0"
+
+
+def test_shared_vram_uses_the_adapter_near_dedicated_usage():
+    from montrics_daemon.hardware_monitor.gpu.wddm import shared_vram_mb
+
+    samples = [(2_570_842_112, 157_671_424), (0, 8192)]
+    assert shared_vram_mb(samples, 2_600_000_000) == round(157_671_424 / (1024**2))
+    assert shared_vram_mb(samples, 3 * 1024**3) == 0
+    assert shared_vram_mb([], 2_600_000_000) == 0
+
+
+def test_nvml_read_includes_matching_shared_usage():
+    from montrics_daemon.hardware_monitor.gpu.nvml import NvmlGpuProvider
+
+    used = 2_600_000_000
+    fake = FakeNvml(used=used)
+    provider = NvmlGpuProvider(
+        "nvml:0",
+        nvml=fake,
+        index=0,
+        adapter_memory=lambda: [(2_570_842_112, 157_671_424), (0, 8192)],
+    )
+    sample = provider.read()
+    provider.close()
+
+    assert sample.vram_use == round(used / (1024**2))
+    assert sample.vram_shared == round(157_671_424 / (1024**2))
 
 
 def test_windows_cpu_other_socket_publishes_zeros(monkeypatch, caplog):
