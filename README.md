@@ -214,6 +214,8 @@ monitors:
 
 `nvml:0` é a primeira GPU NVIDIA. O pacote `nvidia-ml-py` fala com o driver; sem o driver, esse monitor degrada para zero e o restante do daemon segue. No Linux uma GTX também aceita o PCI `0000:01:00.0` (vendor `0x10de`) ou `nvml:0`. Placa AMD no Linux continua no sysfs, com o PCI de sempre. Temperatura de CPU no Windows fica `0` quando o sistema não expõe sensor. FPS continua dependendo de um emissor UDP na porta `9881`; no Windows esse emissor ainda não existe.
 
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda essa suíte do daemon no Ubuntu e no Windows a cada push e pull request. No Ubuntu ele também compila a `daemon-frame-capture` (64 e 32 bits) e o firmware ESP32. Não grava a placa e não lê a GPU física.
+
 ### Ambiente de Desenvolvimento Isolado (DevContainer + Podman Rootless)
 
 Para manter o host livre de dependências de desenvolvimento (`gcc-multilib`, `libvulkan-dev`, Poetry e PlatformIO), o projeto inclui [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) e [`.devcontainer/Dockerfile`](.devcontainer/Dockerfile) pré-configurados para **Podman rootless** (`--userns=keep-id`, `--security-opt=label=disable`, `--group-add=keep-groups`):
