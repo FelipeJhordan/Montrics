@@ -1,4 +1,4 @@
-"""CPU no Windows via psutil. Não há topologia de socket nem sensor térmico estável."""
+"""CPU no Windows via psutil. Temperatura vem de zona térmica, se o Windows expõe."""
 
 import logging
 
@@ -7,6 +7,7 @@ import psutil
 from ..base import TelemetryProvider
 from .core import CpuTelemetry
 from .linux import _cpu_times_total_and_idle
+from .windows_thermal import read_windows_cpu_celsius
 
 logger = logging.getLogger("montrics_daemon.hardware_monitor.cpu.windows")
 
@@ -81,13 +82,17 @@ class WindowsCpuProvider(TelemetryProvider):
         try:
             temps = psutil.sensors_temperatures() or {}
         except Exception:
-            return 0
+            temps = {}
         for entries in temps.values():
             for entry in entries or []:
                 current = getattr(entry, "current", 0) or 0
                 if current > 0:
                     return int(current)
-        return 0
+        try:
+            return int(read_windows_cpu_celsius())
+        except Exception:
+            logger.debug("Windows thermal zone unavailable", exc_info=True)
+            return 0
 
     def read(self) -> CpuTelemetry:
         if self.socket_id != 0:

@@ -13,7 +13,7 @@ Quando o arquivo `vendor` do dispositivo não corresponder a uma implementação
 
 ### Requirement: Coleta de RAM, rede e CPU no Windows
 
-No host `windows`, os monitores `memory` e `network` SHALL usar os mesmos contadores `psutil` do Linux, em MB e KB/s. O monitor `cpu` com `socket_id` `0` SHALL publicar `use` (%) e `clock` (MHz) a partir de `psutil`; `temp` SHALL ser `0` quando não houver sensor. `socket_id` diferente de `0` SHALL publicar o schema zerado e registrar `WARNING`, sem provedor nulo.
+No host `windows`, os monitores `memory` e `network` SHALL usar os mesmos contadores `psutil` do Linux, em MB e KB/s. O monitor `cpu` com `socket_id` `0` SHALL publicar `use` (%) e `clock` (MHz) a partir de `psutil`. `temp` SHALL usar `sensors_temperatures` quando houver leitura positiva; caso contrário SHALL usar zona ACPI (décimos de Kelvin) ou o contador PDH Thermal Zone Information (Kelvin), em °C inteiro entre 1 e 125. Sem sensor, `temp` SHALL ser `0` e o monitor SHALL registrar `WARNING` uma vez. `socket_id` diferente de `0` SHALL publicar o schema zerado e registrar `WARNING`, sem provedor nulo.
 
 #### Scenario: RAM e swap no Windows
 
@@ -25,14 +25,29 @@ No host `windows`, os monitores `memory` e `network` SHALL usar os mesmos contad
 - **WHEN** um monitor `type: cpu` no Windows declara `socket_id: 1`
 - **THEN** a contribuição é `use`, `clock` e `temp` em `0` e o log cita `socket_id`
 
+#### Scenario: Temperatura pela zona térmica
+
+- **WHEN** `sensors_temperatures` não devolve leitura e a zona térmica do Windows vale 46 °C
+- **THEN** `temp` é `46`
+
+#### Scenario: Desktop sem sensor de CPU
+
+- **WHEN** não há leitura do `psutil`, nem zona ACPI, nem contador PDH
+- **THEN** `temp` é `0` e o log registra `WARNING` uma vez
+
 ### Requirement: Coleta de GPU NVIDIA via NVML
 
-O monitor `gpu` SHALL ler `use` (%), `clock` (MHz, clock gráfico), `temp` (°C) e `vram_use` (MB dedicados) pela NVML quando `gpu_id` for `nvml:<índice>` no Linux ou no Windows, e também quando, no Linux, o PCI tiver vendor `0x10de`. `vram_shared` SHALL ser `0`. Falha ao iniciar a NVML SHALL registrar `WARNING` e usar o provedor nulo, sem interromper o daemon. No Windows, um `gpu_id` que não seja `nvml:<índice>` SHALL registrar `ERROR` e usar o provedor nulo.
+O monitor `gpu` SHALL ler `use` (%), `clock` (MHz, clock gráfico), `temp` (°C) e `vram_use` (MB dedicados) pela NVML quando `gpu_id` for `nvml:<índice>` no Linux ou no Windows, e também quando, no Linux, o PCI tiver vendor `0x10de`. No Windows, `vram_shared` SHALL ser o Shared Usage, em MB, do adaptador WDDM cujo Dedicated Usage está a até 512 MB de `memory.used` da NVML; sem adaptador nessa faixa, SHALL ser `0`. No Linux, `vram_shared` da NVIDIA SHALL ser `0`. Falha ao iniciar a NVML SHALL registrar `WARNING` e usar o provedor nulo, sem interromper o daemon. No Windows, um `gpu_id` que não seja `nvml:<índice>` SHALL registrar `ERROR` e usar o provedor nulo.
 
 #### Scenario: GTX endereçada por índice
 
-- **WHEN** `config.yml` declara `gpu_id: "nvml:0"` e a NVML responde utilização, clock, temperatura e memória usada
+- **WHEN** `config.yml` declara `gpu_id: "nvml:0"` e a NVML responde utilização, clock, temperatura e memória usada, e nenhum adaptador WDDM está a até 512 MB desse uso dedicado
 - **THEN** a contribuição contém esses quatro valores e `vram_shared: 0`
+
+#### Scenario: VRAM compartilhada no Windows
+
+- **WHEN** o host é Windows, a NVML reporta memória dedicada usada e um adaptador WDDM tem Dedicated Usage a até 512 MB desse valor
+- **THEN** `vram_shared` é o Shared Usage desse adaptador, em MB, sem somar com `vram_use`
 
 #### Scenario: GTX no Linux pelo PCI
 

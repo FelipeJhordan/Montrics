@@ -21,8 +21,8 @@ As factories já escolhiam a implementação com `sys.platform.startswith("linux
 
 1. **Tabela na factory, não `if` dentro de `read()`.** `build_*_provider` importa o módulo do host só no ramo escolhido. Darwin e o resto continuam no provedor nulo com WARNING citando `sys.platform`.
 2. **RAM e rede viram `PsutilMemoryProvider` e `PsutilNetworkProvider`.** O loopback somado fora da lista disponível é `lo` ou qualquer nome que comece com `loopback` (o pseudo-interface do Windows).
-3. **CPU Windows é outra classe.** Não há `/sys/.../physical_package_id`. `socket_id` diferente de `0` publica zeros e um WARNING. Uso e clock vêm de `psutil.cpu_times` / `cpu_freq`. Temperatura usa `sensors_temperatures` e cai para `0`.
-4. **NVIDIA é `NvmlGpuProvider`, aberto na construção.** `nvmlInit` que falha (pacote ausente ou driver ausente) vira WARNING e provedor nulo, sem derrubar o daemon. `close()` chama `nvmlShutdown`. `vram_shared` é `0`.
+3. **CPU Windows é outra classe.** Não há `/sys/.../physical_package_id`. `socket_id` diferente de `0` publica zeros e um WARNING. Uso e clock vêm de `psutil.cpu_times` / `cpu_freq`. Temperatura tenta `sensors_temperatures`, depois o contador PDH em Kelvin e, uma vez, a zona ACPI em décimos de Kelvin. Sem nenhum dos dois, `temp` é `0` e um WARNING. Não há driver de kernel.
+4. **NVIDIA é `NvmlGpuProvider`, aberto na construção.** `nvmlInit` que falha (pacote ausente ou driver ausente) vira WARNING e provedor nulo, sem derrubar o daemon. `close()` chama `nvmlShutdown`. No Windows, `vram_shared` casa o `used` da NVML com `GPU Adapter Memory\Dedicated Usage` (tolerância 512 MB) e publica o `Shared Usage` desse adaptador, em MB. No Linux esse contador não existe e o campo fica `0`.
 5. **Gramática de `gpu_id`.** Linux: `nvml:<índice>` ou PCI. PCI `0x1002` → AMD sysfs; `0x10de` → NVML pelo bus id; outro vendor → WARNING. Windows: só `nvml:<índice>`; um PCI é ERROR. Vazio continua WARNING nos dois.
 6. **`resolve_config_path()` é chamado na hora.** `MONTRICS_CONFIG` vence. Senão APPDATA no Windows e XDG ou `~/.config` no Linux. O `SerialDevice` resolve layout relativo nesse diretório, não num `~/.config` fixo.
 

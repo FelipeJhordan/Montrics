@@ -12,4 +12,9 @@
 ## 3. Verificação
 
 - [x] 3.1 Cobrir os ramos com pytest, inclusive NVML e sysfs simulados, para a suíte rodar no Windows.
-- [x] 3.2 `pytest daemon/tests`: 220 passed, 17 skipped (scripts shell da captura de quadros e diretórios PCI com `:` no NTFS).
+- [x] 3.2 `pytest daemon/tests`: 229 passed, 17 skipped (scripts shell da captura de quadros e diretórios PCI com `:` no NTFS).
+
+## 4. Temperatura e VRAM compartilhada
+
+- [x] 4.1 Ler temperatura de CPU no Windows pela zona ACPI ou pelo contador PDH quando o `psutil` não tem sensor. Sem sensor, `temp` fica `0` e há um `WARNING`. Sem driver de kernel.
+- [x] 4.2 No Windows, preencher `vram_shared` com o Shared Usage WDDM do adaptador a até 512 MB do `used` da NVML. No Linux, `vram_shared` da NVIDIA continua `0`.
