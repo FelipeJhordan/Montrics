@@ -197,6 +197,23 @@ Variáveis sobrescrevíveis na linha de comando:
 - `SERIAL_PORT=/dev/ttyUSB0` (padrão detecta `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` ou fallback)
 - `LAYOUT=device-layout/grid_6_320x240/layout.yml` (layout usado em `make device-layout-preview` e `make daemon-run-mock`)
 
+### Execução do daemon no Windows
+
+O firmware, o protocolo serial e o daemon rodam no Windows. A captura de quadros (`daemon-frame-capture`, GLX/EGL/Vulkan, Flatpak) continua só no Linux.
+
+O config fica em `%APPDATA%\Montrics\config.yml`, a menos que `MONTRICS_CONFIG` aponte outro arquivo. A porta da placa CYD é o nome COM (`COM3`, por exemplo). Para uma GTX:
+
+```yaml
+device:
+  serial_port: COM3
+monitors:
+  gpu:
+    type: gpu
+    gpu_id: "nvml:0"
+```
+
+`nvml:0` é a primeira GPU NVIDIA. O pacote `nvidia-ml-py` fala com o driver; sem o driver, esse monitor degrada para zero e o restante do daemon segue. No Linux uma GTX também aceita o PCI `0000:01:00.0` (vendor `0x10de`) ou `nvml:0`. Placa AMD no Linux continua no sysfs, com o PCI de sempre. Temperatura de CPU no Windows fica `0` quando o sistema não expõe sensor. FPS continua dependendo de um emissor UDP na porta `9881`; no Windows esse emissor ainda não existe.
+
 ### Ambiente de Desenvolvimento Isolado (DevContainer + Podman Rootless)
 
 Para manter o host livre de dependências de desenvolvimento (`gcc-multilib`, `libvulkan-dev`, Poetry e PlatformIO), o projeto inclui [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) e [`.devcontainer/Dockerfile`](.devcontainer/Dockerfile) pré-configurados para **Podman rootless** (`--userns=keep-id`, `--security-opt=label=disable`, `--group-add=keep-groups`):

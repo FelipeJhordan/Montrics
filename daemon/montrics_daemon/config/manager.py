@@ -1,12 +1,44 @@
 import logging
 import os
+import sys
+from typing import Mapping, Optional
 
 import yaml
 
 from .models import DaemonConfig
 
-CONFIG_PATH = os.path.expanduser("~/.config/Montrics/config.yml")
 logger = logging.getLogger(__name__)
+
+
+def resolve_config_path(
+    platform: Optional[str] = None,
+    environ: Optional[Mapping[str, str]] = None,
+    home: Optional[str] = None,
+) -> str:
+    """Diretório de config do host. ``MONTRICS_CONFIG`` vence o padrão do sistema."""
+    if platform is None:
+        platform = sys.platform
+    if environ is None:
+        environ = os.environ
+    if home is None:
+        home = os.path.expanduser("~")
+
+    override = str(environ.get("MONTRICS_CONFIG", "")).strip()
+    if override:
+        if override.startswith("~"):
+            return os.path.expanduser(override)
+        return override
+
+    if platform == "win32":
+        base = environ.get("APPDATA") or os.path.join(home, "AppData", "Roaming")
+        return os.path.join(base, "Montrics", "config.yml")
+
+    xdg = str(environ.get("XDG_CONFIG_HOME", "")).strip()
+    base = xdg or os.path.join(home, ".config")
+    return os.path.join(base, "Montrics", "config.yml")
+
+
+CONFIG_PATH = resolve_config_path()
 
 
 class ConfigManager:

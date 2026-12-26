@@ -108,7 +108,9 @@ class SerialDevice:
             else:
                 daemon_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
                 repo_dir = os.path.dirname(daemon_dir)
-                config_dir = os.path.expanduser("~/.config/Montrics")
+                from ..config.manager import resolve_config_path
+
+                config_dir = os.path.dirname(resolve_config_path())
                 candidate_paths = [
                     os.path.abspath(expanded_path),
                     os.path.join(config_dir, expanded_path),
