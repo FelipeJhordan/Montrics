@@ -4,6 +4,7 @@ import logging
 import os
 from typing import Callable, Optional
 
+from ..names import clean_hardware_name
 from .core import GpuProvider, GpuTelemetry
 from .wddm import query_adapter_memory, shared_vram_mb
 
@@ -78,7 +79,19 @@ class NvmlGpuProvider(GpuProvider):
             temp=int(temp),
             vram_use=round(used / (1024**2)),
             vram_shared=self._shared_mb(used),
+            name=self._device_name(nvml, handle),
         )
+
+    @staticmethod
+    def _device_name(nvml, handle) -> str:
+        try:
+            raw = nvml.nvmlDeviceGetName(handle)
+        except Exception:
+            logger.debug("NVML device name unavailable", exc_info=True)
+            return ""
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", "replace")
+        return clean_hardware_name(str(raw))
 
     def _shared_mb(self, dedicated_used: int) -> int:
         reader = self._adapter_memory

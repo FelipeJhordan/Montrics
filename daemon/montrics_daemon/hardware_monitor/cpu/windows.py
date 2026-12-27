@@ -5,6 +5,7 @@ import logging
 import psutil
 
 from ..base import TelemetryProvider
+from ..names import read_cpu_name
 from .core import CpuTelemetry
 from .linux import _cpu_times_total_and_idle
 from .windows_thermal import read_windows_cpu_celsius
@@ -19,6 +20,7 @@ class WindowsCpuProvider(TelemetryProvider):
         super().__init__(CpuTelemetry)
         self.socket_id = int(socket_id)
         self._prev = None
+        self._name: str | None = None
         if self.socket_id != 0:
             logger.warning(
                 "socket_id=%s sem topologia no Windows; publicando zeros.",
@@ -94,6 +96,11 @@ class WindowsCpuProvider(TelemetryProvider):
             logger.debug("Windows thermal zone unavailable", exc_info=True)
             return 0
 
+    def _cpu_name(self) -> str:
+        if self._name is None:
+            self._name = read_cpu_name()
+        return self._name
+
     def read(self) -> CpuTelemetry:
         if self.socket_id != 0:
             return CpuTelemetry()
@@ -101,4 +108,5 @@ class WindowsCpuProvider(TelemetryProvider):
             use=self._get_cpu_use(),
             clock=self._get_cpu_clock(),
             temp=self._get_cpu_temp(),
+            name=self._cpu_name(),
         )

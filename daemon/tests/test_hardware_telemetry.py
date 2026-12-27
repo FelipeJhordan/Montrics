@@ -110,8 +110,8 @@ def test_linux_cpu_provider_isolates_multi_socket_telemetry(tmp_path):
 def test_cpu_provider_payload():
     with patch("montrics_daemon.hardware_monitor.cpu.linux.psutil.cpu_times", return_value=[_cputime(0, 0, 100)]):
         provider = build_cpu_provider(socket_id=0)
-        assert provider.schema() == {"use": 0, "clock": 0, "temp": 0}
-        assert asdict(CpuTelemetry()) == {"use": 0, "clock": 0, "temp": 0}
+        assert provider.schema() == {"use": 0, "clock": 0, "temp": 0, "name": ""}
+        assert asdict(CpuTelemetry()) == {"use": 0, "clock": 0, "temp": 0, "name": ""}
 
 
 def test_amd_linux_gpu_separates_dedicated_vram_and_shared_gtt(tmp_path):
@@ -151,6 +151,7 @@ def test_gpu_provider_collect_and_payload(tmp_path):
         "temp": 0,
         "vram_use": 4096,
         "vram_shared": 1024,
+        "name": "AMD GPU",
     }
     assert provider.schema() == {
         "use": 0,
@@ -158,6 +159,7 @@ def test_gpu_provider_collect_and_payload(tmp_path):
         "temp": 0,
         "vram_use": 0,
         "vram_shared": 0,
+        "name": "",
     }
 
 

@@ -34,11 +34,11 @@ def _zero_payload(telemetry_type):
 
 
 ZERO_CASES = [
-    (CpuTelemetry, {"use": 0, "clock": 0, "temp": 0}),
+    (CpuTelemetry, {"use": 0, "clock": 0, "temp": 0, "name": ""}),
     (MemoryTelemetry, {"use": 0, "swap": 0}),
     (
         GpuTelemetry,
-        {"use": 0, "clock": 0, "temp": 0, "vram_use": 0, "vram_shared": 0},
+        {"use": 0, "clock": 0, "temp": 0, "vram_use": 0, "vram_shared": 0, "name": ""},
     ),
     (NetworkTelemetry, {"down": 0, "up": 0}),
     (
@@ -70,6 +70,7 @@ SAMPLE_CASES = [
             "temp": 70,
             "vram_use": 4096,
             "vram_shared": 1024,
+            "name": "",
         },
     ),
     (
