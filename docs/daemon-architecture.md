@@ -67,9 +67,9 @@ flowchart TB
   end
 
   subgraph PROV["TelemetryProvider — open() · read() · close() · schema()"]
-    PCPU["LinuxCpuProvider / WindowsCpuProvider<br/>use, clock, temp"]
+    PCPU["LinuxCpuProvider / WindowsCpuProvider<br/>use, clock, temp, name"]
     PMEM["PsutilMemoryProvider<br/>use, swap"]
-    PGPU["AmdLinuxGpuProvider ou NvmlGpuProvider<br/>use, clock, temp, vram_use, vram_shared"]
+    PGPU["AmdLinuxGpuProvider ou NvmlGpuProvider<br/>use, clock, temp, vram_use, vram_shared, name"]
     PNET["PsutilNetworkProvider<br/>down, up"]
     PUDF["FrameUdpProvider (frame_udp) — provedor único de frames<br/>UDP {pid, seq, t_ns} → FrameTelemetry no daemon"]
     PNULL["TelemetryProvider nulo<br/>schema zerado"]
@@ -151,5 +151,8 @@ flowchart TB
 - **Providers de frames:** `FrameUdpProvider` (`frame_udp`, provedor único de frames e padrão do monitor `frame`, `ComponentMonitor.listening` com `idle_timeout=2.0`) consome datagramas crus `{pid, seq, t_ns}` da `daemon-frame-capture/` e publica o `FrameTelemetry` calculado no daemon. Degrada para o schema zerado sem amostra quando inativo, sem `WARNING` de expiração.
 - **GPU sem descoberta:** no Linux, `gpu_id` PCI (`0000:03:00.0`) escolhe AMD (`0x1002`, sysfs) ou NVIDIA (`0x10de`, NVML). No Windows o id é `nvml:0` (índice NVML da GTX). `gpu_id` vazio → provedor nulo + WARNING. PCI colado num config de Windows → ERROR + provedor nulo. No Windows, `vram_shared` da NVIDIA é o Shared Usage WDDM do adaptador cujo dedicado casa com a NVML (tolerância 512 MB). No Linux esse campo da NVIDIA fica `0`.
 - **CPU no Windows:** uso e clock vêm do `psutil`. Temperatura usa o sensor do `psutil` ou, na falta dele, zona ACPI / contador PDH. Sem sensor, `temp` é `0` e há um WARNING. `socket_id` diferente de `0` publica zeros.
-- **Config do host:** `MONTRICS_CONFIG` se existir; senão `%APPDATA%\Montrics\config.yml` no Windows e `$XDG_CONFIG_HOME/Montrics/config.yml` ou `~/.config/Montrics/config.yml` no Linux. Layouts relativos resolvem a partir desse diretório.
+- **FPS no Windows:** `frame_bridge/` é um processo à parte que lê o CSV do PresentMon 2 e emite o mesmo datagrama `{pid, seq, t_ns}`. `selection.py` escolhe um `pid` por vez: o da janela em foco, com ao menos 4 quadros no último segundo, ou o de mais quadros. O `FrameUdpProvider` não muda.
+- **Console:** `python -m montrics_daemon.preview` usa as mesmas factories e mostra o pacote no terminal, sem serial. No Windows ele sobe a ponte; no Linux só escuta a porta UDP.
+- **Nomes de hardware:** `cpu.name` e `gpu.name` têm até 20 caracteres (`hardware_monitor/names.py`). AMD no Linux usa `product_name`, depois `amdgpu.ids` e, por último, `AMD GPU`.
+- **Config do host:** `MONTRICS_CONFIG` se existir; senão `%APPDATA%\Montrics\config.yml` no Windows e `$XDG_CONFIG_HOME/Montrics/config.yml` ou `~/.config/Montrics/config.yml` no Linux, mantendo um config já existente em `~/.config` enquanto não houver outro em `XDG_CONFIG_HOME`. Layouts relativos resolvem a partir desse diretório.
 - **Degradação não fatal de hardware:** PCI (`gpu_id`) inválido → ERROR + provedor nulo; vendor sem suporte → WARNING + provedor nulo; em todos os casos o monitor reporta `_status:false`.
