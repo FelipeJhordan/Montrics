@@ -18,6 +18,7 @@ class CpuTelemetry:
     use: int = 0
     clock: int = 0
     temp: int = 0
+    name: str = ""
 
 
 def build_cpu_provider(socket_id: int = 0, monitor_id: str = "") -> TelemetryProvider:

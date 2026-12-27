@@ -3,6 +3,8 @@
 - [x] 1.1 Adicionar `host_os()` e `resolve_config_path()` (`MONTRICS_CONFIG`, APPDATA, XDG).
 - [x] 1.2 Fazer o `SerialDevice` resolver layout relativo no diretório desse config.
 
+- [x] 1.3 Manter o config de `~/.config` quando `XDG_CONFIG_HOME` não tem um.
+
 ## 2. Provedores
 
 - [x] 2.1 Mover RAM e rede para provedores `psutil` usados no Linux e no Windows, escondendo `lo` e `Loopback*`.

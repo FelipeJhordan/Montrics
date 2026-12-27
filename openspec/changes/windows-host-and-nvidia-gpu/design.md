@@ -29,7 +29,7 @@ As factories já escolhiam a implementação com `sys.platform.startswith("linux
 ## Risks / Trade-offs
 
 - [NVML ausente na máquina AMD] → import só no ramo NVIDIA; a falha degrada um monitor.
-- [Config Linux com `XDG_CONFIG_HOME` agora é honrado] → quem tinha a variável e o arquivo só em `~/.config` passa a ler o outro caminho. `MONTRICS_CONFIG` desambigua.
+- [Config Linux com `XDG_CONFIG_HOME` agora é honrado] → quem já tem o arquivo só em `~/.config` continua lendo dele. `MONTRICS_CONFIG` desambigua.
 - [Testes de diretório PCI no Windows] → NTFS recusa `:` no nome. A escolha de vendor é testada com `isdir`/`open` simulados; a leitura real do sysfs AMD continua no Linux.
 
 ## Migration Plan

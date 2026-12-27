@@ -33,9 +33,14 @@ def resolve_config_path(
         base = environ.get("APPDATA") or os.path.join(home, "AppData", "Roaming")
         return os.path.join(base, "Montrics", "config.yml")
 
+    legacy = os.path.join(home, ".config", "Montrics", "config.yml")
     xdg = str(environ.get("XDG_CONFIG_HOME", "")).strip()
-    base = xdg or os.path.join(home, ".config")
-    return os.path.join(base, "Montrics", "config.yml")
+    if not xdg:
+        return legacy
+    current = os.path.join(xdg, "Montrics", "config.yml")
+    if not os.path.exists(current) and os.path.exists(legacy):
+        return legacy
+    return current
 
 
 CONFIG_PATH = resolve_config_path()

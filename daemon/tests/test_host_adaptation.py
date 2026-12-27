@@ -7,13 +7,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from montrics_daemon.config.manager import CONFIG_PATH
+from montrics_daemon.config.manager import CONFIG_PATH, resolve_config_path
 from montrics_daemon.hardware_monitor import gpu as gpu_pkg
 from montrics_daemon.hardware_monitor.base import TelemetryProvider
 from montrics_daemon.hardware_monitor.cpu.core import CpuTelemetry, build_cpu_provider
 from montrics_daemon.hardware_monitor.gpu.core import GpuTelemetry
+from montrics_daemon.hardware_monitor.gpu import linux_amd
 from montrics_daemon.hardware_monitor.gpu.factory import build_gpu_provider
 from montrics_daemon.hardware_monitor.memory.core import MemoryTelemetry, build_memory_provider
+from montrics_daemon.hardware_monitor.names import clean_hardware_name
 from montrics_daemon.hardware_monitor.network.core import NetworkTelemetry, build_network_provider
 
 
@@ -82,6 +84,9 @@ class FakeNvml:
     def nvmlDeviceGetMemoryInfo(self, handle):
         return _NvmlMem(self.used)
 
+    def nvmlDeviceGetName(self, handle):
+        return getattr(self, "name", "")
+
 
 def _patch_nvml(monkeypatch, fake):
     monkeypatch.setattr(
@@ -102,10 +107,10 @@ def test_windows_config_path_uses_appdata():
     assert resolve is not None
     path = resolve(
         "win32",
-        {"APPDATA": r"C:\Users\Pichau\AppData\Roaming"},
-        r"C:\Users\Pichau",
+        {"APPDATA": r"C:\Users\user\AppData\Roaming"},
+        r"C:\Users\user",
     )
-    assert path == os.path.join(r"C:\Users\Pichau\AppData\Roaming", "Montrics", "config.yml")
+    assert path == os.path.join(r"C:\Users\user\AppData\Roaming", "Montrics", "config.yml")
 
 
 def test_linux_config_path_uses_xdg_or_home_config():
@@ -124,7 +129,7 @@ def test_montrics_config_overrides_platform_directory():
     path = manager_mod.resolve_config_path(
         "win32",
         {"MONTRICS_CONFIG": r"D:\montrics\config.yml", "APPDATA": r"C:\ignored"},
-        r"C:\Users\Pichau",
+        r"C:\Users\user",
     )
     assert path == r"D:\montrics\config.yml"
 
@@ -223,6 +228,11 @@ def test_windows_cpu_provider_reads_use_and_clock_and_zero_temp(monkeypatch):
         patch.setattr(
             "montrics_daemon.hardware_monitor.cpu.windows.read_windows_cpu_celsius",
             lambda: 0,
+            raising=False,
+        )
+        patch.setattr(
+            "montrics_daemon.hardware_monitor.cpu.windows.read_cpu_name",
+            lambda: "",
             raising=False,
         )
         provider = build_cpu_provider(socket_id=0, monitor_id="cpu")
@@ -433,3 +443,61 @@ def test_nvml_provider_is_exported_for_payload_contract():
         ),
         "NvmlGpuProvider",
     )
+
+
+def _amd_device(tmp_path, **files):
+    for name, value in files.items():
+        (tmp_path / name).write_text(f"{value}\n", encoding="utf-8")
+    return str(tmp_path)
+
+
+def test_amd_name_comes_from_the_libdrm_table(tmp_path, monkeypatch):
+    table = tmp_path / "amdgpu.ids"
+    table.write_text("# comentário\n1.0.0\n73FF,\tC1,\tAMD Radeon RX 6600 XT\n", encoding="utf-8")
+    monkeypatch.setattr(linux_amd, "AMDGPU_IDS_PATH", str(table))
+    device = _amd_device(tmp_path, device="0x73ff", revision="0xc1")
+    provider = linux_amd.AmdLinuxGpuProvider("0000:03:00.0", device_dir=device, hwmon_dir="")
+
+    assert provider._get_name() == "AMD RX 6600 XT"
+
+
+def test_amd_name_is_never_blank_for_a_detected_card(tmp_path, monkeypatch):
+    monkeypatch.setattr(linux_amd, "AMDGPU_IDS_PATH", str(tmp_path / "ausente"))
+    device = _amd_device(tmp_path, device="0x73ff", revision="0xc1")
+    provider = linux_amd.AmdLinuxGpuProvider("0000:03:00.0", device_dir=device, hwmon_dir="")
+
+    assert provider._get_name() == "AMD GPU"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("AMD Ryzen 7 5800X 8-Core Processor", "AMD Ryzen 7 5800X"),
+        ("AMD Ryzen 5 5600G with Radeon Graphics", "AMD Ryzen 5 5600G"),
+    ],
+)
+def test_cpu_name_drops_suffixes_that_overflow_the_label(raw, expected):
+    assert clean_hardware_name(raw) == expected
+
+
+def test_linux_keeps_the_existing_config_when_xdg_points_elsewhere(tmp_path):
+    legacy = tmp_path / ".config" / "Montrics" / "config.yml"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("{}\n", encoding="utf-8")
+    environ = {"XDG_CONFIG_HOME": str(tmp_path / "xdg")}
+
+    assert resolve_config_path("linux", environ, str(tmp_path)) == str(legacy)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz", "Intel Core i5-10400F"),
+        ("12th Gen Intel(R) Core(TM) i7-12700K", "Intel Core i7-12700K"),
+        ("NVIDIA GeForce RTX 3060", "NVIDIA RTX 3060"),
+        ("NVIDIA GeForce RTX 4070 Ti SUPER", "RTX 4070 Ti SUPER"),
+        ("AMD Radeon RX 6600 XT", "AMD RX 6600 XT"),
+    ],
+)
+def test_names_fit_before_the_clock_column(raw, expected):
+    assert clean_hardware_name(raw) == expected
